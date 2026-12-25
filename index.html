@@ -13,7 +13,6 @@
     color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation;
     display:flex;flex-direction:column;
   }
-  /* الشريط العلوي */
   #hud{
     flex:0 0 auto;
     display:flex;justify-content:space-between;align-items:center;gap:6px;
@@ -36,7 +35,6 @@
     background:linear-gradient(90deg,#38bdf8,#4ade80,#facc15,#f472b6);
     transition:width .25s ease-out;
   }
-  /* مساحة اللعب الوسطى — لا يغطيها أي زرار */
   #gameArea{
     flex:1 1 auto;min-height:0;
     display:flex;align-items:center;justify-content:center;gap:10px;
@@ -73,7 +71,6 @@
   }
   .smallBtn:active{transform:scale(0.95);}
 
-  /* أزرار التحكم بالأسفل — صفان مدمجان خارج منطقة اللعب */
   #controls{
     flex:0 0 auto;
     padding:6px 10px 10px;
@@ -81,9 +78,7 @@
     background:rgba(6,11,22,0.92);
     border-top:1px solid rgba(255,255,255,0.12);
   }
-  .ctrlRow{
-    display:grid;gap:6px;
-  }
+  .ctrlRow{display:grid;gap:6px;}
   .row1{grid-template-columns:repeat(4,1fr);}
   .row2{grid-template-columns:1.2fr 1.2fr 1fr;}
   .btn{
@@ -109,13 +104,11 @@
     border:0;
   }
 
-  /* طبقة القصاصات والأنوار */
   canvas#fx{
     position:fixed;inset:0;width:100%;height:100%;
     pointer-events:none;z-index:30;
   }
 
-  /* شاشات البداية والنهاية */
   .overlay{
     position:fixed;inset:0;display:none;
     align-items:center;justify-content:center;flex-direction:column;
@@ -127,6 +120,10 @@
   .overlay h1{
     margin:0;font-size:clamp(28px,7vw,42px);
     background:linear-gradient(90deg,#38bdf8,#4ade80,#facc15,#f472b6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .overlay.sad h1{
+    background:linear-gradient(90deg,#94a3b8,#64748b,#cbd5e1);
     -webkit-background-clip:text;background-clip:text;color:transparent;
   }
   .overlay p{margin:0;max-width:400px;color:#e2e8f0;font-size:15px;line-height:1.7;}
@@ -185,14 +182,14 @@
 
 <div class="overlay show" id="startOverlay">
   <h1>تكديس الطوب 2D ✨</h1>
-  <p>جمّع الطوب الملون لملء الصف كاملًا فينفجر بالأنوار والقصاصات! كل مستوى له عدد صفوف مطلوب، وبعدها يتهدّ كل الطوب وتنتقل لمستوى أسرع وأمتع.</p>
+  <p>جمّع الطوب الملون لملء الصف كاملًا فينفجر بالأنوار والقصاصات! كل مستوى له عدد صفوف مطلوب، وفي نهايته موسيقى فرحة وتصفيق.</p>
   <button class="primaryBtn" onclick="startGame()">ابدأ اللعب</button>
 </div>
 
 <div class="overlay" id="endOverlay">
   <h1 id="endTitle">انتهت الجولة!</h1>
   <p id="endSub"></p>
-  <button class="primaryBtn" onclick="startGame()">العب من جديد</button>
+  <button class="primaryBtn" id="endBtn" onclick="handleEndBtn()">العب من جديد</button>
 </div>
 
 <script>
@@ -205,13 +202,13 @@ const THEMES = [
 
 const COLORS = [
   null,
-  { main: '#38bdf8', hi: '#bae6fd', lo: '#0284c7' }, // I
-  { main: '#facc15', hi: '#fef08a', lo: '#ca8a04' }, // O
-  { main: '#a855f7', hi: '#e9d5ff', lo: '#6b21a8' }, // T
-  { main: '#4ade80', hi: '#bbf7d0', lo: '#15803d' }, // S
-  { main: '#fb7185', hi: '#fecdd3', lo: '#be123c' }, // Z
-  { main: '#60a5fa', hi: '#dbeafe', lo: '#1d4ed8' }, // J
-  { main: '#fb923c', hi: '#fed7aa', lo: '#c2410c' }  // L
+  { main: '#38bdf8', hi: '#bae6fd', lo: '#0284c7' },
+  { main: '#facc15', hi: '#fef08a', lo: '#ca8a04' },
+  { main: '#a855f7', hi: '#e9d5ff', lo: '#6b21a8' },
+  { main: '#4ade80', hi: '#bbf7d0', lo: '#15803d' },
+  { main: '#fb7185', hi: '#fecdd3', lo: '#be123c' },
+  { main: '#60a5fa', hi: '#dbeafe', lo: '#1d4ed8' },
+  { main: '#fb923c', hi: '#fed7aa', lo: '#c2410c' }
 ];
 
 const SHAPES = [
@@ -234,46 +231,102 @@ const fctx = fxCanvas.getContext('2d');
 
 let cell = 24;
 function resize() {
-  const wrap = document.getElementById('boardWrap');
   const area = document.getElementById('gameArea');
   const availH = area.clientHeight - 8;
-  const availW = area.clientWidth - 96; // مساحة اللوحة الجانبية
+  const availW = area.clientWidth - 96;
   cell = Math.max(14, Math.floor(Math.min(availH / ROWS, availW / COLS)));
   boardCanvas.width = cell * COLS;
   boardCanvas.height = cell * ROWS;
 
-  fxCanvas.width = innerWidth * Math.min(devicePixelRatio || 1, 2);
-  fxCanvas.height = innerHeight * Math.min(devicePixelRatio || 1, 2);
-  fctx.setTransform(Math.min(devicePixelRatio || 1, 2), 0, 0, Math.min(devicePixelRatio || 1, 2), 0, 0);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  fxCanvas.width = innerWidth * dpr;
+  fxCanvas.height = innerHeight * dpr;
+  fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 addEventListener('resize', resize);
 
-// الصوت (Web Audio API)
-let audioCtx = null, muted = false;
+// الصوت والموسيقى (Web Audio API)
+let audioCtx = null, noiseBuffer = null, muted = false;
 function ensureAudio() {
   if (muted) return null;
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (!noiseBuffer) {
+    const len = Math.floor(audioCtx.sampleRate * 0.6);
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const ch = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+  }
   return audioCtx;
 }
-function playTone(f0, f1, dur, type = 'triangle', vol = 0.08) {
+
+function playTone(f0, f1, dur, type = 'triangle', vol = 0.08, delay = 0) {
   const ac = ensureAudio();
   if (!ac) return;
-  const t = ac.currentTime;
+  const t = ac.currentTime + delay;
   const o = ac.createOscillator();
   const g = ac.createGain();
   o.type = type;
   o.frequency.setValueAtTime(f0, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
-  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.015);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(ac.destination);
-  o.start(t); o.stop(t + dur + 0.01);
+  o.start(t); o.stop(t + dur + 0.02);
 }
-function playCelebrate() {
-  [523, 659, 784, 1046].forEach((f, i) => {
-    setTimeout(() => playTone(f, f * 1.08, 0.16, 'triangle', 0.09), i * 65);
+
+function playClap(delay, vol = 0.12) {
+  const ac = ensureAudio();
+  if (!ac || !noiseBuffer) return;
+  const t = ac.currentTime + delay;
+  const src = ac.createBufferSource();
+  src.buffer = noiseBuffer;
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1650 + Math.random() * 650, t);
+  bp.Q.value = 1.4;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+  src.connect(bp); bp.connect(g); g.connect(ac.destination);
+  src.start(t); src.stop(t + 0.085);
+}
+
+function playVictoryMusicAndClaps() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  // لحن فرحة صاعد
+  const melody = [
+    { f: 523.25, d: 0.14, t: 0.00 },
+    { f: 659.25, d: 0.14, t: 0.13 },
+    { f: 783.99, d: 0.14, t: 0.26 },
+    { f: 1046.5, d: 0.26, t: 0.40 },
+    { f: 783.99, d: 0.14, t: 0.68 },
+    { f: 1046.5, d: 0.48, t: 0.84 }
+  ];
+  melody.forEach(n => playTone(n.f, n.f * 1.02, n.d, 'triangle', 0.12, n.t));
+
+  // تصفيق جماعي متتابع
+  const clapTimes = [0.22, 0.36, 0.50, 0.64, 0.78, 0.90, 1.02, 1.12, 1.22, 1.32, 1.42];
+  clapTimes.forEach((ct, idx) => {
+    playClap(ct, idx % 3 === 0 ? 0.18 : 0.12);
+    if (idx % 2 === 1) playClap(ct + 0.025, 0.08);
   });
+}
+
+function playSadMusic() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  // لحن حزين هابط
+  const notes = [
+    { f: 440.00, d: 0.38, t: 0.00 },
+    { f: 392.00, d: 0.38, t: 0.36 },
+    { f: 349.23, d: 0.42, t: 0.72 },
+    { f: 329.63, d: 0.85, t: 1.12 }
+  ];
+  notes.forEach(n => playTone(n.f, n.f * 0.95, n.d, 'sine', 0.12, n.t));
 }
 
 // قصاصات وأنوار
@@ -282,21 +335,38 @@ let flashAlpha = 0;
 function spawnRowBurst(rowY, colorHex) {
   const rect = boardCanvas.getBoundingClientRect();
   const py = rect.top + (rowY + 0.5) * cell;
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 28; i++) {
     const px = rect.left + Math.random() * rect.width;
     const ang = Math.random() * Math.PI * 2;
-    const spd = 60 + Math.random() * 240;
+    const spd = 70 + Math.random() * 250;
     particles.push({
       x: px, y: py,
       vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 90,
+      vy: Math.sin(ang) * spd - 100,
       r: 3 + Math.random() * 5,
       color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? colorHex : '#ffffff'),
-      life: 0.75 + Math.random() * 0.45,
-      maxLife: 1.2
+      life: 0.85 + Math.random() * 0.5,
+      maxLife: 1.35
     });
   }
-  flashAlpha = Math.max(flashAlpha, 0.25);
+  flashAlpha = Math.max(flashAlpha, 0.28);
+}
+
+function spawnVictoryConfetti() {
+  const palette = ['#38bdf8', '#4ade80', '#facc15', '#f472b6', '#a855f7', '#fb923c'];
+  for (let i = 0; i < 120; i++) {
+    particles.push({
+      x: Math.random() * innerWidth,
+      y: -20 - Math.random() * 140,
+      vx: (Math.random() - 0.5) * 180,
+      vy: 90 + Math.random() * 210,
+      r: 4 + Math.random() * 6,
+      color: palette[i % palette.length],
+      life: 1.8 + Math.random() * 1.1,
+      maxLife: 2.9
+    });
+  }
+  flashAlpha = 0.45;
 }
 
 let themeIdx = 0;
@@ -310,7 +380,7 @@ function applyTheme() {
 }
 
 let grid = [];
-let state = 'menu'; // menu | play | paused | gameover
+let state = 'menu'; // menu | play | paused | levelwin | gameover
 let level = 1;
 let linesInLevel = 0;
 let score = 0;
@@ -324,12 +394,32 @@ function dropInterval() {
   const base = Math.max(0.14, 0.78 - (level - 1) * 0.07);
   return fastDrop ? Math.max(0.04, base * 0.16) : base;
 }
-
-function emptyGrid() {
-  return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-}
+function emptyGrid() { return Array.from({ length: ROWS }, () => Array(COLS).fill(0)); }
 function randomPieceId() { return 1 + Math.floor(Math.random() * 7); }
 function cloneMatrix(m) { return m.map(r => [...r]); }
+
+function showEndOverlay(isWin) {
+  const ov = document.getElementById('endOverlay');
+  const title = document.getElementById('endTitle');
+  const sub = document.getElementById('endSub');
+  const btn = document.getElementById('endBtn');
+  ov.classList.toggle('sad', !isWin);
+  if (isWin) {
+    state = 'levelwin';
+    title.textContent = `مبروك! خلصت المستوى ${level} 🎉👏`;
+    sub.textContent = `النقاط: ${score} — استعد للمستوى ${level + 1} الأسرع!`;
+    btn.textContent = `المستوى ${level + 1} ▶`;
+    spawnVictoryConfetti();
+    playVictoryMusicAndClaps();
+  } else {
+    state = 'gameover';
+    title.textContent = 'للأسف.. امتلأت اللوحة 😢';
+    sub.textContent = `وصلت للمستوى ${level} بمجموع ${score} نقطة.`;
+    btn.textContent = 'إعادة من المستوى 1';
+    playSadMusic();
+  }
+  ov.classList.add('show');
+}
 
 function spawnPiece() {
   const id = nextId;
@@ -338,12 +428,9 @@ function spawnPiece() {
   current = { id, matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0 };
   drawNext();
   if (collides(current.x, current.y, current.matrix)) {
-    state = 'gameover';
     fastDrop = false;
     document.getElementById('fastBtn').classList.remove('active');
-    document.getElementById('endTitle').textContent = 'امتلأت اللوحة! ✨';
-    document.getElementById('endSub').textContent = `وصلت للمستوى ${level} بمجموع ${score} نقطة.`;
-    document.getElementById('endOverlay').classList.add('show');
+    showEndOverlay(false);
   }
 }
 
@@ -370,14 +457,12 @@ function mergePiece() {
   const { x, y, matrix } = current;
   for (let r = 0; r < matrix.length; r++) {
     for (let c = 0; c < matrix[r].length; c++) {
-      if (matrix[r][c] && y + r >= 0) {
-        grid[y + r][x + c] = matrix[r][c];
-      }
+      if (matrix[r][c] && y + r >= 0) grid[y + r][x + c] = matrix[r][c];
     }
   }
   playTone(210, 120, 0.07, 'triangle', 0.07);
-  clearFullLines();
-  if (state === 'play') spawnPiece();
+  const wonLevel = clearFullLines();
+  if (!wonLevel && state === 'play') spawnPiece();
 }
 
 function clearFullLines() {
@@ -395,20 +480,22 @@ function clearFullLines() {
   if (cleared > 0) {
     linesInLevel += cleared;
     score += cleared * cleared * 150 * level;
-    playCelebrate();
+    updateHud();
     if (linesInLevel >= targetLines()) {
-      // احتفالية نهاية المستوى: تفجير كل الطوب المتبقي
       for (let r = 0; r < ROWS; r++) {
         if (grid[r].some(v => v !== 0)) spawnRowBurst(r, '#fde047');
       }
       grid = emptyGrid();
       score += 500 * level;
-      level++;
-      linesInLevel = 0;
-      flashAlpha = 0.45;
+      fastDrop = false;
+      document.getElementById('fastBtn').classList.remove('active');
+      updateHud();
+      showEndOverlay(true);
+      return true;
     }
-    updateHud();
+    playTone(580, 960, 0.14, 'triangle', 0.08);
   }
+  return false;
 }
 
 function updateHud() {
@@ -443,16 +530,12 @@ function drawCell(ctx, x, y, size, colorId, isGhost = false) {
   ctx.roundRect(px, py, s, s, Math.max(3, size * 0.18));
   ctx.fill();
   ctx.restore();
-
-  // لمعة زجاجية علوية
   ctx.fillStyle = 'rgba(255,255,255,0.32)';
   ctx.fillRect(px + 2, py + 2, s - 4, Math.max(2, s * 0.22));
 }
 
 function drawBoard() {
   bctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
-
-  // شبكة خفيفة
   bctx.strokeStyle = 'rgba(255,255,255,0.06)';
   bctx.lineWidth = 1;
   for (let c = 1; c < COLS; c++) {
@@ -461,14 +544,12 @@ function drawBoard() {
   for (let r = 1; r < ROWS; r++) {
     bctx.beginPath(); bctx.moveTo(0, r * cell); bctx.lineTo(COLS * cell, r * cell); bctx.stroke();
   }
-
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (grid[r][c]) drawCell(bctx, c, r, cell, grid[r][c], false);
     }
   }
-
-  if (current) {
+  if (current && state !== 'gameover') {
     const gy = getGhostY();
     for (let r = 0; r < current.matrix.length; r++) {
       for (let c = 0; c < current.matrix[r].length; c++) {
@@ -497,7 +578,6 @@ function drawNext() {
   nctx.restore();
 }
 
-// أوامر التحكم
 window.moveX = (dx) => {
   if (state !== 'play' || !current) return;
   if (!collides(current.x + dx, current.y, current.matrix)) {
@@ -508,23 +588,18 @@ window.moveX = (dx) => {
 window.softStep = () => {
   if (state !== 'play' || !current) return;
   if (!collides(current.x, current.y + 1, current.matrix)) {
-    current.y += 1;
-    score += 1;
-    updateHud();
+    current.y += 1; score += 1; updateHud();
   } else {
     mergePiece();
   }
 };
 window.rotatePiece = () => {
   if (state !== 'play' || !current) return;
-  const m = current.matrix;
-  const N = m.length;
+  const m = current.matrix, N = m.length;
   const rot = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => m[N - 1 - c][r]));
-  const kicks = [0, -1, 1, -2, 2];
-  for (const k of kicks) {
+  for (const k of [0, -1, 1, -2, 2]) {
     if (!collides(current.x + k, current.y, rot)) {
-      current.x += k;
-      current.matrix = rot;
+      current.x += k; current.matrix = rot;
       playTone(460, 660, 0.05, 'triangle', 0.05);
       return;
     }
@@ -544,10 +619,7 @@ window.setFast = (on) => {
   document.getElementById('fastBtn').classList.toggle('active', fastDrop);
   updateHud();
 };
-window.cycleTheme = () => {
-  themeIdx = (themeIdx + 1) % THEMES.length;
-  applyTheme();
-};
+window.cycleTheme = () => { themeIdx = (themeIdx + 1) % THEMES.length; applyTheme(); };
 window.toggleMute = () => {
   muted = !muted;
   document.getElementById('muteBtn').textContent = muted ? '🔇 صامت' : '🔊 صوت';
@@ -556,12 +628,13 @@ window.togglePause = () => {
   if (state === 'play') { state = 'paused'; document.getElementById('pauseBtn').textContent = '▶ استئناف'; }
   else if (state === 'paused') { state = 'play'; document.getElementById('pauseBtn').textContent = '⏸ إيقاف'; }
 };
-window.startGame = () => {
+
+function beginLevel(lvl, resetScore) {
   ensureAudio();
   grid = emptyGrid();
-  level = 1;
+  level = lvl;
   linesInLevel = 0;
-  score = 0;
+  if (resetScore) score = 0;
   fastDrop = false;
   dropTimer = 0;
   nextId = randomPieceId();
@@ -573,6 +646,12 @@ window.startGame = () => {
   resize();
   spawnPiece();
   updateHud();
+}
+
+window.startGame = () => beginLevel(1, true);
+window.handleEndBtn = () => {
+  if (state === 'levelwin') beginLevel(level + 1, false);
+  else beginLevel(1, true);
 };
 
 addEventListener('keydown', (e) => {
@@ -605,18 +684,17 @@ function loop(now) {
 
   drawBoard();
 
-  // رسم القصاصات والفلاش
   fctx.clearRect(0, 0, innerWidth, innerHeight);
   if (flashAlpha > 0.01) {
     fctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
     fctx.fillRect(0, 0, innerWidth, innerHeight);
-    flashAlpha *= 0.86;
+    flashAlpha *= 0.87;
   }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
     if (p.life <= 0) { particles.splice(i, 1); continue; }
-    p.vy += 420 * dt;
+    p.vy += 380 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     fctx.globalAlpha = Math.max(0, p.life / p.maxLife);
