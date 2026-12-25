@@ -3,590 +3,634 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
-<title>تكديس الطوب 3D — مستويات متصاعدة</title>
+<title>تكديس الطوب 2D — نيون وفرحة</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{
-    margin:0;width:100%;height:100%;overflow:hidden;
-    background:#060b16;
+    margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;
+    background:#050814;
     font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
-    color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;
+    color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+    display:flex;flex-direction:column;
   }
+  /* الشريط العلوي */
   #hud{
-    position:fixed;top:10px;left:10px;right:10px;
-    display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;
-    z-index:20;pointer-events:none;
+    flex:0 0 auto;
+    display:flex;justify-content:space-between;align-items:center;gap:6px;
+    padding:8px 10px 4px;
+    z-index:10;
   }
   .pill{
-    background:rgba(10,16,32,0.78);backdrop-filter:blur(10px);
+    background:rgba(15,23,42,0.82);
     border:1px solid rgba(255,255,255,0.16);
-    border-radius:999px;padding:6px 13px;font-weight:800;font-size:12px;
-    box-shadow:0 8px 22px rgba(0,0,0,0.45);
+    border-radius:999px;padding:5px 10px;
+    font-weight:800;font-size:11px;white-space:nowrap;
+    box-shadow:0 4px 12px rgba(0,0,0,0.4);
   }
   #barWrap{
-    position:fixed;top:48px;left:16px;right:16px;height:8px;
-    border-radius:999px;background:rgba(255,255,255,0.12);
-    overflow:hidden;z-index:20;pointer-events:none;
+    flex:0 0 auto;margin:0 12px 4px;height:6px;
+    border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;
   }
   #barFill{
     height:100%;width:0%;
-    background:linear-gradient(90deg,#38bdf8,#4ade80,#facc15);
-    transition:width .2s ease-out;
+    background:linear-gradient(90deg,#38bdf8,#4ade80,#facc15,#f472b6);
+    transition:width .25s ease-out;
   }
-  #pad{
-    position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
-    display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;
-    background:rgba(10,16,32,0.82);backdrop-filter:blur(12px);
-    border:1px solid rgba(255,255,255,0.18);
-    padding:8px 10px;border-radius:18px;z-index:25;
-    max-width:calc(100% - 14px);
+  /* مساحة اللعب الوسطى — لا يغطيها أي زرار */
+  #gameArea{
+    flex:1 1 auto;min-height:0;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:4px 10px;position:relative;
   }
-  .btn{
-    cursor:pointer;border:1px solid rgba(255,255,255,0.2);
-    background:rgba(30,41,59,0.88);color:#fff;
-    font-weight:900;font-size:12px;padding:9px 11px;border-radius:11px;
+  #boardWrap{
+    height:100%;max-height:100%;
+    display:flex;align-items:center;justify-content:center;
+    position:relative;
+  }
+  canvas#board{
+    display:block;
+    border-radius:14px;
+    border:2px solid rgba(56,189,248,0.65);
+    box-shadow:0 0 28px rgba(56,189,248,0.28), inset 0 0 24px rgba(0,0,0,0.6);
+    background:rgba(6,11,24,0.92);
+  }
+  #sidePanel{
+    display:flex;flex-direction:column;gap:8px;align-items:center;
+    align-self:flex-start;padding-top:4px;
+  }
+  .miniBox{
+    background:rgba(15,23,42,0.78);
+    border:1px solid rgba(255,255,255,0.16);
+    border-radius:12px;padding:6px;text-align:center;
+    font-size:10px;font-weight:800;color:#cbd5e1;
+  }
+  canvas#nextCanvas{display:block;margin-top:4px;}
+  .smallBtn{
+    width:100%;cursor:pointer;border:1px solid rgba(255,255,255,0.2);
+    background:rgba(30,41,59,0.9);color:#fff;
+    font-weight:800;font-size:11px;padding:6px 8px;border-radius:10px;
     white-space:nowrap;
   }
-  .btn:active,.btn.active{transform:scale(0.94);outline:2px solid #facc15;background:rgba(202,138,4,0.32);}
-  .btn.accent{background:linear-gradient(180deg,#38bdf8,#0284c7);color:#06131f;border:0;}
+  .smallBtn:active{transform:scale(0.95);}
+
+  /* أزرار التحكم بالأسفل — صفان مدمجان خارج منطقة اللعب */
+  #controls{
+    flex:0 0 auto;
+    padding:6px 10px 10px;
+    display:flex;flex-direction:column;gap:6px;
+    background:rgba(6,11,22,0.92);
+    border-top:1px solid rgba(255,255,255,0.12);
+  }
+  .ctrlRow{
+    display:grid;gap:6px;
+  }
+  .row1{grid-template-columns:repeat(4,1fr);}
+  .row2{grid-template-columns:1.2fr 1.2fr 1fr;}
+  .btn{
+    cursor:pointer;border:1px solid rgba(255,255,255,0.2);
+    background:linear-gradient(180deg,#1e293b,#0f172a);
+    color:#fff;font-weight:900;font-size:13px;
+    padding:10px 6px;border-radius:12px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.4);
+    display:flex;align-items:center;justify-content:center;gap:4px;
+    white-space:nowrap;
+  }
+  .btn:active,.btn.active{
+    transform:scale(0.95);
+    outline:2px solid #facc15;
+    background:linear-gradient(180deg,#ca8a04,#854d0e);
+  }
+  .btn.drop{
+    background:linear-gradient(180deg,#38bdf8,#0284c7);
+    color:#041320;border:0;
+  }
+  .btn.rot{
+    background:linear-gradient(180deg,#a855f7,#7e22ce);
+    border:0;
+  }
+
+  /* طبقة القصاصات والأنوار */
+  canvas#fx{
+    position:fixed;inset:0;width:100%;height:100%;
+    pointer-events:none;z-index:30;
+  }
+
+  /* شاشات البداية والنهاية */
   .overlay{
-    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
-    flex-direction:column;gap:14px;padding:24px;text-align:center;
-    background:radial-gradient(circle at 50% 40%,rgba(15,23,42,0.9),rgba(2,6,23,0.97));
-    backdrop-filter:blur(10px);z-index:40;
+    position:fixed;inset:0;display:none;
+    align-items:center;justify-content:center;flex-direction:column;
+    gap:14px;padding:24px;text-align:center;
+    background:radial-gradient(circle at 50% 40%,rgba(15,23,42,0.92),rgba(2,6,23,0.97));
+    backdrop-filter:blur(10px);z-index:50;
   }
   .overlay.show{display:flex;}
-  .overlay h1{margin:0;font-size:clamp(28px,5vw,42px);color:#4ade80;}
-  .overlay p{margin:0;max-width:460px;color:#cbd5e1;font-size:15px;line-height:1.7;}
+  .overlay h1{
+    margin:0;font-size:clamp(28px,7vw,42px);
+    background:linear-gradient(90deg,#38bdf8,#4ade80,#facc15,#f472b6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .overlay p{margin:0;max-width:400px;color:#e2e8f0;font-size:15px;line-height:1.7;}
   .primaryBtn{
-    cursor:pointer;border:0;border-radius:15px;padding:12px 32px;
-    font-size:18px;font-weight:900;color:#052e16;
+    cursor:pointer;border:0;border-radius:16px;padding:13px 34px;
+    font-size:19px;font-weight:900;color:#052e16;
     background:linear-gradient(180deg,#4ade80,#16a34a);
-    box-shadow:0 6px 0 #14532d;
+    box-shadow:0 6px 0 #14532d,0 14px 28px rgba(0,0,0,0.5);
   }
 </style>
 </head>
 <body>
 
+<canvas id="fx"></canvas>
+
 <div id="hud">
   <div class="pill" id="lvlHud">المستوى: 1</div>
-  <div class="pill" id="layersHud">الطبقات: 0 / 1</div>
+  <div class="pill" id="linesHud">الصفوف: 0/3</div>
   <div class="pill" id="scoreHud">النقاط: 0</div>
-  <div class="pill" id="speedHud">السرعة: 1.0s</div>
+  <div class="pill" id="speedHud">1.0x</div>
 </div>
 <div id="barWrap"><div id="barFill"></div></div>
 
-<div id="pad">
-  <button class="btn" onclick="movePiece(-1,0)">◀ يسار</button>
-  <button class="btn" onclick="movePiece(1,0)">يمين ▶</button>
-  <button class="btn" onclick="movePiece(0,-1)">▲ أمام</button>
-  <button class="btn" onclick="movePiece(0,1)">▼ خلف</button>
-  <button class="btn" onclick="rotatePiece()">↻ تدوير</button>
-  <button class="btn" id="fastBtn"
-    onpointerdown="setFastDrop(true)"
-    onpointerup="setFastDrop(false)"
-    onpointerleave="setFastDrop(false)"
-    onpointercancel="setFastDrop(false)">⚡ تسريع</button>
-  <button class="btn accent" onclick="hardDrop()">⬇ إسقاط</button>
-  <button class="btn" id="themeBtn" onclick="cycleTheme()">إضاءة: نيون ليلي</button>
-  <button class="btn" id="muteBtn" onclick="toggleMute()">الصوت: ON</button>
-  <button class="btn" onclick="restartGame()">إعادة</button>
+<div id="gameArea">
+  <div id="boardWrap">
+    <canvas id="board"></canvas>
+  </div>
+  <div id="sidePanel">
+    <div class="miniBox">
+      القادمة
+      <canvas id="nextCanvas" width="68" height="68"></canvas>
+    </div>
+    <button class="smallBtn" id="themeBtn" onclick="cycleTheme()">✨ نيون</button>
+    <button class="smallBtn" id="muteBtn" onclick="toggleMute()">🔊 صوت</button>
+    <button class="smallBtn" onclick="startGame()">↻ إعادة</button>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="ctrlRow row1">
+    <button class="btn" onclick="moveX(1)">يمين ▶</button>
+    <button class="btn" onclick="moveX(-1)">◀ يسار</button>
+    <button class="btn rot" onclick="rotatePiece()">↻ تدوير</button>
+    <button class="btn" id="fastBtn"
+      onpointerdown="setFast(true)"
+      onpointerup="setFast(false)"
+      onpointerleave="setFast(false)"
+      onpointercancel="setFast(false)">⚡ تسريع</button>
+  </div>
+  <div class="ctrlRow row2">
+    <button class="btn drop" onclick="hardDrop()">⬇ إسقاط فوري</button>
+    <button class="btn" onclick="softStep()">▼ نزول خطوة</button>
+    <button class="btn" id="pauseBtn" onclick="togglePause()">⏸ إيقاف</button>
+  </div>
 </div>
 
 <div class="overlay show" id="startOverlay">
-  <h1>تكديس الطوب 3D 🧱</h1>
-  <p>جمّع الطوب تحت لتكوين <b>طبقة كاملة (8×8)</b> فتنفجر وتنهدم. بعد إتمام طبقات المستوى يتهدّ باقي الطوب وتنتقل لمستوى أصعب!</p>
+  <h1>تكديس الطوب 2D ✨</h1>
+  <p>جمّع الطوب الملون لملء الصف كاملًا فينفجر بالأنوار والقصاصات! كل مستوى له عدد صفوف مطلوب، وبعدها يتهدّ كل الطوب وتنتقل لمستوى أسرع وأمتع.</p>
   <button class="primaryBtn" onclick="startGame()">ابدأ اللعب</button>
 </div>
 
 <div class="overlay" id="endOverlay">
-  <h1 id="endTitle">امتلأ الحوض!</h1>
+  <h1 id="endTitle">انتهت الجولة!</h1>
   <p id="endSub"></p>
   <button class="primaryBtn" onclick="startGame()">العب من جديد</button>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
-  }
-}
-</script>
-<script type="module">
-import * as THREE from 'three';
-
-const GRID_W = 8;
-const GRID_D = 8;
-const GRID_H = 12;
-const HALF = GRID_W / 2;
-
+<script>
+const COLS = 10, ROWS = 20;
 const THEMES = [
-  { name: 'نيون ليلي', bg: 0x060b16, fog: 0x060b16, key: 0xffffff, rim: 0x38bdf8, wire: 0x38bdf8, base: 0x1e293b },
-  { name: 'ذهبي',       bg: 0x140d06, fog: 0x140d06, key: 0xfde68a, rim: 0xf59e0b, wire: 0xfacc15, base: 0x2b1e12 },
-  { name: 'سايبربانك', bg: 0x0d061c, fog: 0x0d061c, key: 0x67e8f9, rim: 0xe879f9, wire: 0xf472b6, base: 0x1f1238 }
+  { name: 'نيون',      bg: '#050814', board: 'rgba(7,12,28,0.94)', border: '#38bdf8', glow: 'rgba(56,189,248,0.35)' },
+  { name: 'ذهبي',      bg: '#130c05', board: 'rgba(22,14,7,0.94)', border: '#facc15', glow: 'rgba(250,204,21,0.35)' },
+  { name: 'سايبربانك', bg: '#0c0519', board: 'rgba(18,8,34,0.94)', border: '#f472b6', glow: 'rgba(244,114,182,0.35)' }
+];
+
+const COLORS = [
+  null,
+  { main: '#38bdf8', hi: '#bae6fd', lo: '#0284c7' }, // I
+  { main: '#facc15', hi: '#fef08a', lo: '#ca8a04' }, // O
+  { main: '#a855f7', hi: '#e9d5ff', lo: '#6b21a8' }, // T
+  { main: '#4ade80', hi: '#bbf7d0', lo: '#15803d' }, // S
+  { main: '#fb7185', hi: '#fecdd3', lo: '#be123c' }, // Z
+  { main: '#60a5fa', hi: '#dbeafe', lo: '#1d4ed8' }, // J
+  { main: '#fb923c', hi: '#fed7aa', lo: '#c2410c' }  // L
 ];
 
 const SHAPES = [
-  [[0,0,0],[1,0,0],[0,0,1],[1,0,1]],          // 2x2
-  [[0,0,0],[1,0,0],[2,0,0],[3,0,0]],          // خط 4
-  [[0,0,0],[1,0,0],[0,0,1],[0,1,0]],          // L 3D
-  [[0,0,0],[1,0,0],[1,0,1],[2,0,1]],          // Z
-  [[0,0,0],[1,0,0],[2,0,0],[1,0,1]]           // T
+  null,
+  [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  [[2,2],[2,2]],
+  [[0,3,0],[3,3,3],[0,0,0]],
+  [[0,4,4],[4,4,0],[0,0,0]],
+  [[5,5,0],[0,5,5],[0,0,0]],
+  [[6,0,0],[6,6,6],[0,0,0]],
+  [[0,0,7],[7,7,7],[0,0,0]]
 ];
 
-const PALETTE = [0x38bdf8, 0xf472b6, 0x4ade80, 0xfacc15, 0xa855f7, 0xfb7185];
+const boardCanvas = document.getElementById('board');
+const bctx = boardCanvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nctx = nextCanvas.getContext('2d');
+const fxCanvas = document.getElementById('fx');
+const fctx = fxCanvas.getContext('2d');
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(THEMES[0].bg);
-scene.fog = new THREE.FogExp2(THEMES[0].fog, 0.018);
+let cell = 24;
+function resize() {
+  const wrap = document.getElementById('boardWrap');
+  const area = document.getElementById('gameArea');
+  const availH = area.clientHeight - 8;
+  const availW = area.clientWidth - 96; // مساحة اللوحة الجانبية
+  cell = Math.max(14, Math.floor(Math.min(availH / ROWS, availW / COLS)));
+  boardCanvas.width = cell * COLS;
+  boardCanvas.height = cell * ROWS;
 
-const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 200);
-let camYaw = 0.72, camPitch = 0.56, camDist = 23;
-function updateCamera() {
-  camera.position.set(
-    camDist * Math.cos(camPitch) * Math.sin(camYaw),
-    5.2 + camDist * Math.sin(camPitch),
-    camDist * Math.cos(camPitch) * Math.cos(camYaw)
-  );
-  camera.lookAt(0, 4.2, 0);
+  fxCanvas.width = innerWidth * Math.min(devicePixelRatio || 1, 2);
+  fxCanvas.height = innerHeight * Math.min(devicePixelRatio || 1, 2);
+  fctx.setTransform(Math.min(devicePixelRatio || 1, 2), 0, 0, Math.min(devicePixelRatio || 1, 2), 0, 0);
 }
-updateCamera();
+addEventListener('resize', resize);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
-document.body.appendChild(renderer.domElement);
-
-// بيئة انعكاسات PMREM
-function buildEnvMap() {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x111c33);
-  const geo = new THREE.PlaneGeometry(16, 8);
-  const panels = [
-    { pos: [0, 14, 0], rot: [Math.PI / 2, 0, 0], col: 0xffffff },
-    { pos: [16, 6, 8], rot: [0, -Math.PI / 2, 0], col: 0x38bdf8 },
-    { pos: [-16, 6, -8], rot: [0, Math.PI / 2, 0], col: 0xf472b6 }
-  ];
-  for (const p of panels) {
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: p.col, side: THREE.DoubleSide }));
-    m.position.set(...p.pos); m.rotation.set(...p.rot);
-    envScene.add(m);
-  }
-  const rt = pmrem.fromScene(envScene, 0.04);
-  scene.environment = rt.texture;
-  pmrem.dispose();
-}
-buildEnvMap();
-
-// إضاءة ثلاثية النقاط
-scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x0f172a, 0.8));
-const keyLight = new THREE.DirectionalLight(THEMES[0].key, 2.5);
-keyLight.position.set(12, 26, 14);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
-const sd = 14;
-keyLight.shadow.camera.left = -sd; keyLight.shadow.camera.right = sd;
-keyLight.shadow.camera.top = sd; keyLight.shadow.camera.bottom = -sd;
-scene.add(keyLight);
-
-const rimLight = new THREE.PointLight(THEMES[0].rim, 28, 40, 1.5);
-rimLight.position.set(-12, 10, -10);
-scene.add(rimLight);
-
-// أرضية وإطار الحوض
-const baseMat = new THREE.MeshStandardMaterial({ color: THEMES[0].base, roughness: 0.7, metalness: 0.3 });
-const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(GRID_W + 0.6, 0.6, GRID_D + 0.6), baseMat);
-baseMesh.position.y = -0.3;
-baseMesh.receiveShadow = true;
-scene.add(baseMesh);
-
-const wireMat = new THREE.LineBasicMaterial({ color: THEMES[0].wire, transparent: true, opacity: 0.36 });
-const wireFrame = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(GRID_W, GRID_H, GRID_D)),
-  wireMat
-);
-wireFrame.position.y = GRID_H / 2;
-scene.add(wireFrame);
-
-const cellGeo = new THREE.BoxGeometry(0.94, 0.94, 0.94);
-const placedGroup = new THREE.Group();
-const activeGroup = new THREE.Group();
-const fxGroup = new THREE.Group();
-scene.add(placedGroup, activeGroup, fxGroup);
-
-const shardGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
-let shards = [];
-
-// صوت Web Audio API
-let audioCtx = null, muted = false, lastAudio = 0;
+// الصوت (Web Audio API)
+let audioCtx = null, muted = false;
 function ensureAudio() {
   if (muted) return null;
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
-function playSfx(freq, endFreq, dur, type = 'triangle', vol = 0.09) {
+function playTone(f0, f1, dur, type = 'triangle', vol = 0.08) {
   const ac = ensureAudio();
   if (!ac) return;
-  const now = ac.currentTime;
-  const t = Math.max(now, lastAudio);
-  lastAudio = Math.min(now + 0.25, t + 0.025);
+  const t = ac.currentTime;
   const o = ac.createOscillator();
   const g = ac.createGain();
   o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(ac.destination);
   o.start(t); o.stop(t + dur + 0.01);
 }
-
-// حالة اللعبة
-let themeIdx = 0;
-let state = 'menu'; // menu | play | clearing | gameover
-let level = 1;
-let layersClearedInLevel = 0;
-let score = 0;
-let fallTimer = 0;
-let clearPhaseTimer = 0;
-let fastDrop = false;
-let grid = [];
-let currentPiece = null;
-
-function applyTheme() {
-  const th = THEMES[themeIdx];
-  document.body.style.background = `#${th.bg.toString(16).padStart(6, '0')}`;
-  scene.background = new THREE.Color(th.bg);
-  scene.fog.color.setHex(th.fog);
-  keyLight.color.setHex(th.key);
-  rimLight.color.setHex(th.rim);
-  wireMat.color.setHex(th.wire);
-  baseMat.color.setHex(th.base);
-  document.getElementById('themeBtn').textContent = `إضاءة: ${th.name}`;
-}
-
-function createGrid() {
-  for (const child of [...placedGroup.children]) placedGroup.remove(child);
-  grid = Array.from({ length: GRID_H }, () =>
-    Array.from({ length: GRID_W }, () => Array(GRID_D).fill(null))
-  );
-}
-
-function makeBlockMesh(colorHex) {
-  const mat = new THREE.MeshPhysicalMaterial({
-    color: colorHex,
-    roughness: 0.22,
-    metalness: 0.35,
-    clearcoat: 0.85,
-    emissive: colorHex,
-    emissiveIntensity: 0.12
+function playCelebrate() {
+  [523, 659, 784, 1046].forEach((f, i) => {
+    setTimeout(() => playTone(f, f * 1.08, 0.16, 'triangle', 0.09), i * 65);
   });
-  const m = new THREE.Mesh(cellGeo, mat);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
 }
 
-function spawnShards(x, y, z, colorHex, count = 6) {
-  const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.45 });
-  for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(shardGeo, mat);
-    m.position.set(x - HALF + 0.5, y + 0.5, z - HALF + 0.5);
-    const vel = new THREE.Vector3((Math.random() - 0.5) * 9, 2 + Math.random() * 6, (Math.random() - 0.5) * 9);
-    fxGroup.add(m);
-    shards.push({
-      mesh: m,
-      vel,
-      rotVel: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12),
-      life: 0.55 + Math.random() * 0.3
+// قصاصات وأنوار
+let particles = [];
+let flashAlpha = 0;
+function spawnRowBurst(rowY, colorHex) {
+  const rect = boardCanvas.getBoundingClientRect();
+  const py = rect.top + (rowY + 0.5) * cell;
+  for (let i = 0; i < 26; i++) {
+    const px = rect.left + Math.random() * rect.width;
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 60 + Math.random() * 240;
+    particles.push({
+      x: px, y: py,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 90,
+      r: 3 + Math.random() * 5,
+      color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? colorHex : '#ffffff'),
+      life: 0.75 + Math.random() * 0.45,
+      maxLife: 1.2
     });
   }
+  flashAlpha = Math.max(flashAlpha, 0.25);
 }
 
-function getTargetLayersForLevel(lvl) {
-  return lvl;
+let themeIdx = 0;
+function applyTheme() {
+  const th = THEMES[themeIdx];
+  document.body.style.background = th.bg;
+  boardCanvas.style.background = th.board;
+  boardCanvas.style.borderColor = th.border;
+  boardCanvas.style.boxShadow = `0 0 28px ${th.glow}, inset 0 0 24px rgba(0,0,0,0.6)`;
+  document.getElementById('themeBtn').textContent = `✨ ${th.name}`;
 }
 
-function getFallInterval(lvl) {
-  const base = Math.max(0.24, 1.05 - (lvl - 1) * 0.09);
-  return fastDrop ? Math.max(0.06, base * 0.18) : base;
+let grid = [];
+let state = 'menu'; // menu | play | paused | gameover
+let level = 1;
+let linesInLevel = 0;
+let score = 0;
+let fastDrop = false;
+let dropTimer = 0;
+let current = null;
+let nextId = 1;
+
+function targetLines() { return 2 + level; }
+function dropInterval() {
+  const base = Math.max(0.14, 0.78 - (level - 1) * 0.07);
+  return fastDrop ? Math.max(0.04, base * 0.16) : base;
 }
+
+function emptyGrid() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+}
+function randomPieceId() { return 1 + Math.floor(Math.random() * 7); }
+function cloneMatrix(m) { return m.map(r => [...r]); }
 
 function spawnPiece() {
-  const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)].map(p => [...p]);
-  const color = PALETTE[(level + Math.floor(Math.random() * PALETTE.length)) % PALETTE.length];
-  currentPiece = { x: 2, y: GRID_H - 2, z: 2, cells: shape, color };
-  if (!canPlace(currentPiece.x, currentPiece.y, currentPiece.z, currentPiece.cells)) {
+  const id = nextId;
+  nextId = randomPieceId();
+  const matrix = cloneMatrix(SHAPES[id]);
+  current = { id, matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0 };
+  drawNext();
+  if (collides(current.x, current.y, current.matrix)) {
     state = 'gameover';
     fastDrop = false;
     document.getElementById('fastBtn').classList.remove('active');
-    document.getElementById('endTitle').textContent = 'امتلأ الحوض!';
+    document.getElementById('endTitle').textContent = 'امتلأت اللوحة! ✨';
     document.getElementById('endSub').textContent = `وصلت للمستوى ${level} بمجموع ${score} نقطة.`;
     document.getElementById('endOverlay').classList.add('show');
+  }
+}
+
+function collides(px, py, mat) {
+  for (let r = 0; r < mat.length; r++) {
+    for (let c = 0; c < mat[r].length; c++) {
+      if (!mat[r][c]) continue;
+      const nx = px + c, ny = py + r;
+      if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+      if (ny >= 0 && grid[ny][nx]) return true;
+    }
+  }
+  return false;
+}
+
+function getGhostY() {
+  if (!current) return 0;
+  let gy = current.y;
+  while (!collides(current.x, gy + 1, current.matrix)) gy++;
+  return gy;
+}
+
+function mergePiece() {
+  const { x, y, matrix } = current;
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < matrix[r].length; c++) {
+      if (matrix[r][c] && y + r >= 0) {
+        grid[y + r][x + c] = matrix[r][c];
+      }
+    }
+  }
+  playTone(210, 120, 0.07, 'triangle', 0.07);
+  clearFullLines();
+  if (state === 'play') spawnPiece();
+}
+
+function clearFullLines() {
+  let cleared = 0;
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (grid[r].every(v => v !== 0)) {
+      const midColor = COLORS[grid[r][Math.floor(COLS / 2)]]?.main || '#38bdf8';
+      spawnRowBurst(r, midColor);
+      grid.splice(r, 1);
+      grid.unshift(Array(COLS).fill(0));
+      cleared++;
+      r++;
+    }
+  }
+  if (cleared > 0) {
+    linesInLevel += cleared;
+    score += cleared * cleared * 150 * level;
+    playCelebrate();
+    if (linesInLevel >= targetLines()) {
+      // احتفالية نهاية المستوى: تفجير كل الطوب المتبقي
+      for (let r = 0; r < ROWS; r++) {
+        if (grid[r].some(v => v !== 0)) spawnRowBurst(r, '#fde047');
+      }
+      grid = emptyGrid();
+      score += 500 * level;
+      level++;
+      linesInLevel = 0;
+      flashAlpha = 0.45;
+    }
+    updateHud();
+  }
+}
+
+function updateHud() {
+  document.getElementById('lvlHud').textContent = `المستوى: ${level}`;
+  document.getElementById('linesHud').textContent = `الصفوف: ${linesInLevel}/${targetLines()}`;
+  document.getElementById('scoreHud').textContent = `النقاط: ${score}`;
+  document.getElementById('speedHud').textContent = `${(1 + (level - 1) * 0.15).toFixed(1)}x${fastDrop ? '⚡' : ''}`;
+  document.getElementById('barFill').style.width = `${Math.min(100, (linesInLevel / targetLines()) * 100)}%`;
+}
+
+function drawCell(ctx, x, y, size, colorId, isGhost = false) {
+  const col = COLORS[colorId];
+  if (!col) return;
+  const px = x * size + 1, py = y * size + 1, s = size - 2;
+  if (isGhost) {
+    ctx.strokeStyle = col.main;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.38;
+    ctx.strokeRect(px + 1, py + 1, s - 2, s - 2);
+    ctx.globalAlpha = 1;
     return;
   }
-  renderActivePiece();
+  const grad = ctx.createLinearGradient(px, py, px + s, py + s);
+  grad.addColorStop(0, col.hi);
+  grad.addColorStop(0.35, col.main);
+  grad.addColorStop(1, col.lo);
+  ctx.save();
+  ctx.shadowColor = col.main;
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(px, py, s, s, Math.max(3, size * 0.18));
+  ctx.fill();
+  ctx.restore();
+
+  // لمعة زجاجية علوية
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.fillRect(px + 2, py + 2, s - 4, Math.max(2, s * 0.22));
 }
 
-function canPlace(px, py, pz, cells) {
-  for (const [dx, dy, dz] of cells) {
-    const x = px + dx, y = py + dy, z = pz + dz;
-    if (x < 0 || x >= GRID_W || z < 0 || z >= GRID_D || y < 0) return false;
-    if (y < GRID_H && grid[y][x][z]) return false;
+function drawBoard() {
+  bctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+  // شبكة خفيفة
+  bctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  bctx.lineWidth = 1;
+  for (let c = 1; c < COLS; c++) {
+    bctx.beginPath(); bctx.moveTo(c * cell, 0); bctx.lineTo(c * cell, ROWS * cell); bctx.stroke();
   }
-  return true;
-}
-
-function renderActivePiece() {
-  while (activeGroup.children.length) activeGroup.remove(activeGroup.children[0]);
-  if (!currentPiece) return;
-  for (const [dx, dy, dz] of currentPiece.cells) {
-    const m = makeBlockMesh(currentPiece.color);
-    m.position.set(currentPiece.x + dx - HALF + 0.5, currentPiece.y + dy + 0.5, currentPiece.z + dz - HALF + 0.5);
-    activeGroup.add(m);
+  for (let r = 1; r < ROWS; r++) {
+    bctx.beginPath(); bctx.moveTo(0, r * cell); bctx.lineTo(COLS * cell, r * cell); bctx.stroke();
   }
-}
 
-function lockPiece() {
-  for (const [dx, dy, dz] of currentPiece.cells) {
-    const x = currentPiece.x + dx, y = currentPiece.y + dy, z = currentPiece.z + dz;
-    if (y >= 0 && y < GRID_H) {
-      const m = makeBlockMesh(currentPiece.color);
-      m.position.set(x - HALF + 0.5, y + 0.5, z - HALF + 0.5);
-      placedGroup.add(m);
-      grid[y][x][z] = { mesh: m, color: currentPiece.color };
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (grid[r][c]) drawCell(bctx, c, r, cell, grid[r][c], false);
     }
   }
-  playSfx(200, 110, 0.09, 'triangle', 0.08);
-  checkFullLayers();
-}
 
-function checkFullLayers() {
-  let clearedNow = 0;
-  for (let y = 0; y < GRID_H; y++) {
-    let full = true;
-    for (let x = 0; x < GRID_W && full; x++) {
-      for (let z = 0; z < GRID_D; z++) {
-        if (!grid[y][x][z]) { full = false; break; }
-      }
-    }
-    if (full) {
-      clearedNow++;
-      for (let x = 0; x < GRID_W; x++) {
-        for (let z = 0; z < GRID_D; z++) {
-          const cell = grid[y][x][z];
-          spawnShards(x, y, z, cell.color, 2);
-          placedGroup.remove(cell.mesh);
-          grid[y][x][z] = null;
+  if (current) {
+    const gy = getGhostY();
+    for (let r = 0; r < current.matrix.length; r++) {
+      for (let c = 0; c < current.matrix[r].length; c++) {
+        if (current.matrix[r][c]) {
+          drawCell(bctx, current.x + c, gy + r, cell, current.matrix[r][c], true);
+          drawCell(bctx, current.x + c, current.y + r, cell, current.matrix[r][c], false);
         }
       }
-      for (let yy = y + 1; yy < GRID_H; yy++) {
-        for (let x = 0; x < GRID_W; x++) {
-          for (let z = 0; z < GRID_D; z++) {
-            const cell = grid[yy][x][z];
-            grid[yy - 1][x][z] = cell;
-            grid[yy][x][z] = null;
-            if (cell) cell.mesh.position.y = (yy - 1) + 0.5;
-          }
-        }
-      }
-      y--;
     }
   }
+}
 
-  if (clearedNow > 0) {
-    layersClearedInLevel += clearedNow;
-    score += clearedNow * 500 * level;
-    playSfx(520, 1080, 0.22, 'sawtooth', 0.12);
+function drawNext() {
+  nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  const mat = SHAPES[nextId];
+  const s = 14;
+  const ox = (nextCanvas.width - mat[0].length * s) / 2;
+  const oy = (nextCanvas.height - mat.length * s) / 2;
+  nctx.save();
+  nctx.translate(ox, oy);
+  for (let r = 0; r < mat.length; r++) {
+    for (let c = 0; c < mat[r].length; c++) {
+      if (mat[r][c]) drawCell(nctx, c, r, s, mat[r][c], false);
+    }
+  }
+  nctx.restore();
+}
+
+// أوامر التحكم
+window.moveX = (dx) => {
+  if (state !== 'play' || !current) return;
+  if (!collides(current.x + dx, current.y, current.matrix)) {
+    current.x += dx;
+    playTone(320, 380, 0.04, 'sine', 0.04);
+  }
+};
+window.softStep = () => {
+  if (state !== 'play' || !current) return;
+  if (!collides(current.x, current.y + 1, current.matrix)) {
+    current.y += 1;
+    score += 1;
     updateHud();
-
-    if (layersClearedInLevel >= getTargetLayersForLevel(level)) {
-      demolishAllRemaining();
+  } else {
+    mergePiece();
+  }
+};
+window.rotatePiece = () => {
+  if (state !== 'play' || !current) return;
+  const m = current.matrix;
+  const N = m.length;
+  const rot = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => m[N - 1 - c][r]));
+  const kicks = [0, -1, 1, -2, 2];
+  for (const k of kicks) {
+    if (!collides(current.x + k, current.y, rot)) {
+      current.x += k;
+      current.matrix = rot;
+      playTone(460, 660, 0.05, 'triangle', 0.05);
       return;
     }
   }
-  spawnPiece();
-}
-
-function demolishAllRemaining() {
-  state = 'clearing';
-  clearPhaseTimer = 1.15;
-  while (activeGroup.children.length) activeGroup.remove(activeGroup.children[0]);
-  currentPiece = null;
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) {
-      for (let z = 0; z < GRID_D; z++) {
-        const cell = grid[y][x][z];
-        if (cell) {
-          spawnShards(x, y, z, cell.color, 3);
-          placedGroup.remove(cell.mesh);
-          grid[y][x][z] = null;
-        }
-      }
-    }
-  }
-  score += 1000 * level;
-  playSfx(260, 80, 0.35, 'sawtooth', 0.15);
+};
+window.hardDrop = () => {
+  if (state !== 'play' || !current) return;
+  const gy = getGhostY();
+  score += (gy - current.y) * 2;
+  current.y = gy;
+  playTone(180, 90, 0.09, 'sawtooth', 0.07);
+  mergePiece();
   updateHud();
-}
-
-window.setFastDrop = (active) => {
-  fastDrop = !!active;
+};
+window.setFast = (on) => {
+  fastDrop = !!on;
   document.getElementById('fastBtn').classList.toggle('active', fastDrop);
   updateHud();
 };
-
 window.cycleTheme = () => {
   themeIdx = (themeIdx + 1) % THEMES.length;
   applyTheme();
 };
-
-window.movePiece = (dx, dz) => {
-  if (state !== 'play' || !currentPiece) return;
-  if (canPlace(currentPiece.x + dx, currentPiece.y, currentPiece.z + dz, currentPiece.cells)) {
-    currentPiece.x += dx; currentPiece.z += dz;
-    renderActivePiece();
-    playSfx(320, 380, 0.04, 'sine', 0.04);
-  }
-};
-
-window.rotatePiece = () => {
-  if (state !== 'play' || !currentPiece) return;
-  const rotated = currentPiece.cells.map(([x, y, z]) => [-z, y, x]);
-  const minX = Math.min(...rotated.map(p => p[0]));
-  const minZ = Math.min(...rotated.map(p => p[2]));
-  const norm = rotated.map(([x, y, z]) => [x - minX, y, z - minZ]);
-  if (canPlace(currentPiece.x, currentPiece.y, currentPiece.z, norm)) {
-    currentPiece.cells = norm;
-    renderActivePiece();
-    playSfx(440, 620, 0.05, 'triangle', 0.05);
-  }
-};
-
-window.hardDrop = () => {
-  if (state !== 'play' || !currentPiece) return;
-  while (canPlace(currentPiece.x, currentPiece.y - 1, currentPiece.z, currentPiece.cells)) {
-    currentPiece.y -= 1;
-  }
-  lockPiece();
-};
-
-function updateHud() {
-  const target = getTargetLayersForLevel(level);
-  const interval = getFallInterval(level);
-  document.getElementById('lvlHud').textContent = `المستوى: ${level}`;
-  document.getElementById('layersHud').textContent = `الطبقات: ${layersClearedInLevel} / ${target}`;
-  document.getElementById('scoreHud').textContent = `النقاط: ${score}`;
-  document.getElementById('speedHud').textContent = `السرعة: ${interval.toFixed(2)}s${fastDrop ? ' ⚡' : ''}`;
-  document.getElementById('barFill').style.width = `${Math.min(100, (layersClearedInLevel / target) * 100)}%`;
-}
-
-window.startGame = () => {
-  ensureAudio();
-  level = 1;
-  layersClearedInLevel = 0;
-  score = 0;
-  fallTimer = 0;
-  fastDrop = false;
-  document.getElementById('fastBtn').classList.remove('active');
-  createGrid();
-  state = 'play';
-  document.getElementById('startOverlay').classList.remove('show');
-  document.getElementById('endOverlay').classList.remove('show');
-  updateHud();
-  spawnPiece();
-};
-window.restartGame = () => window.startGame();
 window.toggleMute = () => {
   muted = !muted;
-  document.getElementById('muteBtn').textContent = muted ? 'الصوت: OFF' : 'الصوت: ON';
+  document.getElementById('muteBtn').textContent = muted ? '🔇 صامت' : '🔊 صوت';
+};
+window.togglePause = () => {
+  if (state === 'play') { state = 'paused'; document.getElementById('pauseBtn').textContent = '▶ استئناف'; }
+  else if (state === 'paused') { state = 'play'; document.getElementById('pauseBtn').textContent = '⏸ إيقاف'; }
+};
+window.startGame = () => {
+  ensureAudio();
+  grid = emptyGrid();
+  level = 1;
+  linesInLevel = 0;
+  score = 0;
+  fastDrop = false;
+  dropTimer = 0;
+  nextId = randomPieceId();
+  document.getElementById('fastBtn').classList.remove('active');
+  document.getElementById('pauseBtn').textContent = '⏸ إيقاف';
+  document.getElementById('startOverlay').classList.remove('show');
+  document.getElementById('endOverlay').classList.remove('show');
+  state = 'play';
+  resize();
+  spawnPiece();
+  updateHud();
 };
 
 addEventListener('keydown', (e) => {
   if (state !== 'play') return;
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') movePiece(-1, 0);
-  else if (e.code === 'ArrowRight' || e.code === 'KeyD') movePiece(1, 0);
-  else if (e.code === 'ArrowUp' || e.code === 'KeyW') movePiece(0, -1);
-  else if (e.code === 'ArrowDown' || e.code === 'KeyS') movePiece(0, 1);
-  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setFastDrop(true);
-  else if (e.code === 'KeyR' || e.code === 'KeyE') rotatePiece();
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveX(-1);
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') moveX(1);
+  else if (e.code === 'ArrowDown' || e.code === 'KeyS') softStep();
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'KeyR') rotatePiece();
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setFast(true);
   else if (e.code === 'Space') { e.preventDefault(); hardDrop(); }
 });
 addEventListener('keyup', (e) => {
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setFastDrop(false);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setFast(false);
 });
-
-let orbiting = false, lastX = 0, lastY = 0;
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  ensureAudio();
-  if (e.button === 2) { orbiting = true; lastX = e.clientX; lastY = e.clientY; }
-});
-addEventListener('pointermove', (e) => {
-  if (!orbiting) return;
-  camYaw -= (e.clientX - lastX) * 0.008;
-  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastY) * 0.008, 0.16, 1.32);
-  lastX = e.clientX; lastY = e.clientY;
-  updateCamera();
-});
-addEventListener('pointerup', () => { orbiting = false; });
-renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 
 let lastT = performance.now();
-function animate(now) {
-  requestAnimationFrame(animate);
-  const dt = Math.min(0.035, (now - lastT) / 1000);
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
 
-  if (state === 'play' && currentPiece) {
-    fallTimer += dt;
-    if (fallTimer >= getFallInterval(level)) {
-      fallTimer = 0;
-      if (canPlace(currentPiece.x, currentPiece.y - 1, currentPiece.z, currentPiece.cells)) {
-        currentPiece.y -= 1;
-        renderActivePiece();
-      } else {
-        lockPiece();
-      }
-    }
-  } else if (state === 'clearing') {
-    clearPhaseTimer -= dt;
-    if (clearPhaseTimer <= 0) {
-      level += 1;
-      layersClearedInLevel = 0;
-      fallTimer = 0;
-      state = 'play';
-      updateHud();
-      spawnPiece();
+  if (state === 'play' && current) {
+    dropTimer += dt;
+    if (dropTimer >= dropInterval()) {
+      dropTimer = 0;
+      if (!collides(current.x, current.y + 1, current.matrix)) current.y++;
+      else mergePiece();
     }
   }
 
-  for (let i = shards.length - 1; i >= 0; i--) {
-    const s = shards[i];
-    s.life -= dt;
-    if (s.life <= 0) { fxGroup.remove(s.mesh); shards.splice(i, 1); continue; }
-    s.vel.y -= 20 * dt;
-    s.mesh.position.addScaledVector(s.vel, dt);
-    s.mesh.rotation.x += s.rotVel.x * dt;
-    s.mesh.rotation.y += s.rotVel.y * dt;
-    s.mesh.scale.setScalar(Math.max(0.01, s.life * 1.4));
-  }
+  drawBoard();
 
-  renderer.render(scene, camera);
+  // رسم القصاصات والفلاش
+  fctx.clearRect(0, 0, innerWidth, innerHeight);
+  if (flashAlpha > 0.01) {
+    fctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
+    fctx.fillRect(0, 0, innerWidth, innerHeight);
+    flashAlpha *= 0.86;
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.vy += 420 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    fctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    fctx.fillStyle = p.color;
+    fctx.beginPath();
+    fctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    fctx.fill();
+  }
+  fctx.globalAlpha = 1;
 }
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
 applyTheme();
-requestAnimationFrame(animate);
+resize();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
