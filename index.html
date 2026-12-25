@@ -181,7 +181,7 @@
 
 <div class="overlay show" id="startOverlay">
   <h1>تكديس الطوب 2D ✨</h1>
-  <p>اسحب على الشاشة <b>يمين وشمال</b> لتحريك القطعة بحرية، واسحب لتحت للإسقاط الفوري، أو اضغط للتدوير. في نهاية كل مستوى موسيقى فرحة وتصفيق!</p>
+  <p>اسحب على الشاشة <b>يمين وشمال</b> لتحريك القطعة بحرية، واسحب لتحت للإسقاط الفوري، واستخدم زرار <b>↻ تدوير</b> للتدوير. في نهاية كل مستوى موسيقى فرحة وتصفيق!</p>
   <button class="primaryBtn" onclick="startGame()">ابدأ اللعب</button>
 </div>
 
@@ -658,7 +658,7 @@ window.handleEndBtn = () => {
   else retryLevel();
 };
 
-// حركة حرة يمين وشمال وسحب لأسفل على اللوحة
+// حركة حرة يمين وشمال وسحب لأسفل على اللوحة (بدون تدوير بالنقرة)
 let dragActive = false, startX = 0, startY = 0, accumX = 0, didSwipeDown = false;
 boardCanvas.addEventListener('pointerdown', (e) => {
   ensureAudio();
@@ -700,9 +700,6 @@ boardCanvas.addEventListener('pointerup', (e) => {
   if (!dragActive) return;
   dragActive = false;
   if (boardCanvas.hasPointerCapture(e.pointerId)) boardCanvas.releasePointerCapture(e.pointerId);
-  if (!didSwipeDown && Math.abs(accumX) < 8) {
-    rotatePiece();
-  }
 });
 
 addEventListener('keydown', (e) => {
