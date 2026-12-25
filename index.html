@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+<title>تكديس الطوب 3D — مستويات متصاعدة</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{
+    margin:0;width:100%;height:100%;overflow:hidden;
+    background:#060b16;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+    color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  #hud{
+    position:fixed;top:10px;left:10px;right:10px;
+    display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;
+    z-index:20;pointer-events:none;
+  }
+  .pill{
+    background:rgba(10,16,32,0.78);backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,0.16);
+    border-radius:999px;padding:6px 13px;font-weight:800;font-size:12px;
+    box-shadow:0 8px 22px rgba(0,0,0,0.45);
+  }
+  #barWrap{
+    position:fixed;top:48px;left:16px;right:16px;height:8px;
+    border-radius:999px;background:rgba(255,255,255,0.12);
+    overflow:hidden;z-index:20;pointer-events:none;
+  }
+  #barFill{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,#38bdf8,#4ade80,#facc15);
+    transition:width .2s ease-out;
+  }
+  #pad{
+    position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
+    display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;
+    background:rgba(10,16,32,0.82);backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,0.18);
+    padding:8px 10px;border-radius:18px;z-index:25;
+    max-width:calc(100% - 14px);
+  }
+  .btn{
+    cursor:pointer;border:1px solid rgba(255,255,255,0.2);
+    background:rgba(30,41,59,0.88);color:#fff;
+    font-weight:900;font-size:12px;padding:9px 11px;border-radius:11px;
+    white-space:nowrap;
+  }
+  .btn:active,.btn.active{transform:scale(0.94);outline:2px solid #facc15;background:rgba(202,138,4,0.32);}
+  .btn.accent{background:linear-gradient(180deg,#38bdf8,#0284c7);color:#06131f;border:0;}
+  .overlay{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;padding:24px;text-align:center;
+    background:radial-gradient(circle at 50% 40%,rgba(15,23,42,0.9),rgba(2,6,23,0.97));
+    backdrop-filter:blur(10px);z-index:40;
+  }
+  .overlay.show{display:flex;}
+  .overlay h1{margin:0;font-size:clamp(28px,5vw,42px);color:#4ade80;}
+  .overlay p{margin:0;max-width:460px;color:#cbd5e1;font-size:15px;line-height:1.7;}
+  .primaryBtn{
+    cursor:pointer;border:0;border-radius:15px;padding:12px 32px;
+    font-size:18px;font-weight:900;color:#052e16;
+    background:linear-gradient(180deg,#4ade80,#16a34a);
+    box-shadow:0 6px 0 #14532d;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="pill" id="lvlHud">المستوى: 1</div>
+  <div class="pill" id="layersHud">الطبقات: 0 / 1</div>
+  <div class="pill" id="scoreHud">النقاط: 0</div>
+  <div class="pill" id="speedHud">السرعة: 1.0s</div>
+</div>
+<div id="barWrap"><div id="barFill"></div></div>
+
+<div id="pad">
+  <button class="btn" onclick="movePiece(-1,0)">◀ يسار</button>
+  <button class="btn" onclick="movePiece(1,0)">يمين ▶</button>
+  <button class="btn" onclick="movePiece(0,-1)">▲ أمام</button>
+  <button class="btn" onclick="movePiece(0,1)">▼ خلف</button>
+  <button class="btn" onclick="rotatePiece()">↻ تدوير</button>
+  <button class="btn" id="fastBtn"
+    onpointerdown="setFastDrop(true)"
+    onpointerup="setFastDrop(false)"
+    onpointerleave="setFastDrop(false)"
+    onpointercancel="setFastDrop(false)">⚡ تسريع</button>
+  <button class="btn accent" onclick="hardDrop()">⬇ إسقاط</button>
+  <button class="btn" id="themeBtn" onclick="cycleTheme()">إضاءة: نيون ليلي</button>
+  <button class="btn" id="muteBtn" onclick="toggleMute()">الصوت: ON</button>
+  <button class="btn" onclick="restartGame()">إعادة</button>
+</div>
+
+<div class="overlay show" id="startOverlay">
+  <h1>تكديس الطوب 3D 🧱</h1>
+  <p>جمّع الطوب تحت لتكوين <b>طبقة كاملة (8×8)</b> فتنفجر وتنهدم. بعد إتمام طبقات المستوى يتهدّ باقي الطوب وتنتقل لمستوى أصعب!</p>
+  <button class="primaryBtn" onclick="startGame()">ابدأ اللعب</button>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <h1 id="endTitle">امتلأ الحوض!</h1>
+  <p id="endSub"></p>
+  <button class="primaryBtn" onclick="startGame()">العب من جديد</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const GRID_W = 8;
+const GRID_D = 8;
+const GRID_H = 12;
+const HALF = GRID_W / 2;
+
+const THEMES = [
+  { name: 'نيون ليلي', bg: 0x060b16, fog: 0x060b16, key: 0xffffff, rim: 0x38bdf8, wire: 0x38bdf8, base: 0x1e293b },
+  { name: 'ذهبي',       bg: 0x140d06, fog: 0x140d06, key: 0xfde68a, rim: 0xf59e0b, wire: 0xfacc15, base: 0x2b1e12 },
+  { name: 'سايبربانك', bg: 0x0d061c, fog: 0x0d061c, key: 0x67e8f9, rim: 0xe879f9, wire: 0xf472b6, base: 0x1f1238 }
+];
+
+const SHAPES = [
+  [[0,0,0],[1,0,0],[0,0,1],[1,0,1]],          // 2x2
+  [[0,0,0],[1,0,0],[2,0,0],[3,0,0]],          // خط 4
+  [[0,0,0],[1,0,0],[0,0,1],[0,1,0]],          // L 3D
+  [[0,0,0],[1,0,0],[1,0,1],[2,0,1]],          // Z
+  [[0,0,0],[1,0,0],[2,0,0],[1,0,1]]           // T
+];
+
+const PALETTE = [0x38bdf8, 0xf472b6, 0x4ade80, 0xfacc15, 0xa855f7, 0xfb7185];
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(THEMES[0].bg);
+scene.fog = new THREE.FogExp2(THEMES[0].fog, 0.018);
+
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 200);
+let camYaw = 0.72, camPitch = 0.56, camDist = 23;
+function updateCamera() {
+  camera.position.set(
+    camDist * Math.cos(camPitch) * Math.sin(camYaw),
+    5.2 + camDist * Math.sin(camPitch),
+    camDist * Math.cos(camPitch) * Math.cos(camYaw)
+  );
+  camera.lookAt(0, 4.2, 0);
+}
+updateCamera();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+// بيئة انعكاسات PMREM
+function buildEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x111c33);
+  const geo = new THREE.PlaneGeometry(16, 8);
+  const panels = [
+    { pos: [0, 14, 0], rot: [Math.PI / 2, 0, 0], col: 0xffffff },
+    { pos: [16, 6, 8], rot: [0, -Math.PI / 2, 0], col: 0x38bdf8 },
+    { pos: [-16, 6, -8], rot: [0, Math.PI / 2, 0], col: 0xf472b6 }
+  ];
+  for (const p of panels) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: p.col, side: THREE.DoubleSide }));
+    m.position.set(...p.pos); m.rotation.set(...p.rot);
+    envScene.add(m);
+  }
+  const rt = pmrem.fromScene(envScene, 0.04);
+  scene.environment = rt.texture;
+  pmrem.dispose();
+}
+buildEnvMap();
+
+// إضاءة ثلاثية النقاط
+scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x0f172a, 0.8));
+const keyLight = new THREE.DirectionalLight(THEMES[0].key, 2.5);
+keyLight.position.set(12, 26, 14);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+const sd = 14;
+keyLight.shadow.camera.left = -sd; keyLight.shadow.camera.right = sd;
+keyLight.shadow.camera.top = sd; keyLight.shadow.camera.bottom = -sd;
+scene.add(keyLight);
+
+const rimLight = new THREE.PointLight(THEMES[0].rim, 28, 40, 1.5);
+rimLight.position.set(-12, 10, -10);
+scene.add(rimLight);
+
+// أرضية وإطار الحوض
+const baseMat = new THREE.MeshStandardMaterial({ color: THEMES[0].base, roughness: 0.7, metalness: 0.3 });
+const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(GRID_W + 0.6, 0.6, GRID_D + 0.6), baseMat);
+baseMesh.position.y = -0.3;
+baseMesh.receiveShadow = true;
+scene.add(baseMesh);
+
+const wireMat = new THREE.LineBasicMaterial({ color: THEMES[0].wire, transparent: true, opacity: 0.36 });
+const wireFrame = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(GRID_W, GRID_H, GRID_D)),
+  wireMat
+);
+wireFrame.position.y = GRID_H / 2;
+scene.add(wireFrame);
+
+const cellGeo = new THREE.BoxGeometry(0.94, 0.94, 0.94);
+const placedGroup = new THREE.Group();
+const activeGroup = new THREE.Group();
+const fxGroup = new THREE.Group();
+scene.add(placedGroup, activeGroup, fxGroup);
+
+const shardGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+let shards = [];
+
+// صوت Web Audio API
+let audioCtx = null, muted = false, lastAudio = 0;
+function ensureAudio() {
+  if (muted) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playSfx(freq, endFreq, dur, type = 'triangle', vol = 0.09) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const t = Math.max(now, lastAudio);
+  lastAudio = Math.min(now + 0.25, t + 0.025);
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.01);
+}
+
+// حالة اللعبة
+let themeIdx = 0;
+let state = 'menu'; // menu | play | clearing | gameover
+let level = 1;
+let layersClearedInLevel = 0;
+let score = 0;
+let fallTimer = 0;
+let clearPhaseTimer = 0;
+let fastDrop = false;
+let grid = [];
+let currentPiece = null;
+
+function applyTheme() {
+  const th = THEMES[themeIdx];
+  document.body.style.background = `#${th.bg.toString(16).padStart(6, '0')}`;
+  scene.background = new THREE.Color(th.bg);
+  scene.fog.color.setHex(th.fog);
+  keyLight.color.setHex(th.key);
+  rimLight.color.setHex(th.rim);
+  wireMat.color.setHex(th.wire);
+  baseMat.color.setHex(th.base);
+  document.getElementById('themeBtn').textContent = `إضاءة: ${th.name}`;
+}
+
+function createGrid() {
+  for (const child of [...placedGroup.children]) placedGroup.remove(child);
+  grid = Array.from({ length: GRID_H }, () =>
+    Array.from({ length: GRID_W }, () => Array(GRID_D).fill(null))
+  );
+}
+
+function makeBlockMesh(colorHex) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: colorHex,
+    roughness: 0.22,
+    metalness: 0.35,
+    clearcoat: 0.85,
+    emissive: colorHex,
+    emissiveIntensity: 0.12
+  });
+  const m = new THREE.Mesh(cellGeo, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+function spawnShards(x, y, z, colorHex, count = 6) {
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.45 });
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(shardGeo, mat);
+    m.position.set(x - HALF + 0.5, y + 0.5, z - HALF + 0.5);
+    const vel = new THREE.Vector3((Math.random() - 0.5) * 9, 2 + Math.random() * 6, (Math.random() - 0.5) * 9);
+    fxGroup.add(m);
+    shards.push({
+      mesh: m,
+      vel,
+      rotVel: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12),
+      life: 0.55 + Math.random() * 0.3
+    });
+  }
+}
+
+function getTargetLayersForLevel(lvl) {
+  return lvl;
+}
+
+function getFallInterval(lvl) {
+  const base = Math.max(0.24, 1.05 - (lvl - 1) * 0.09);
+  return fastDrop ? Math.max(0.06, base * 0.18) : base;
+}
+
+function spawnPiece() {
+  const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)].map(p => [...p]);
+  const color = PALETTE[(level + Math.floor(Math.random() * PALETTE.length)) % PALETTE.length];
+  currentPiece = { x: 2, y: GRID_H - 2, z: 2, cells: shape, color };
+  if (!canPlace(currentPiece.x, currentPiece.y, currentPiece.z, currentPiece.cells)) {
+    state = 'gameover';
+    fastDrop = false;
+    document.getElementById('fastBtn').classList.remove('active');
+    document.getElementById('endTitle').textContent = 'امتلأ الحوض!';
+    document.getElementById('endSub').textContent = `وصلت للمستوى ${level} بمجموع ${score} نقطة.`;
+    document.getElementById('endOverlay').classList.add('show');
+    return;
+  }
+  renderActivePiece();
+}
+
+function canPlace(px, py, pz, cells) {
+  for (const [dx, dy, dz] of cells) {
+    const x = px + dx, y = py + dy, z = pz + dz;
+    if (x < 0 || x >= GRID_W || z < 0 || z >= GRID_D || y < 0) return false;
+    if (y < GRID_H && grid[y][x][z]) return false;
+  }
+  return true;
+}
+
+function renderActivePiece() {
+  while (activeGroup.children.length) activeGroup.remove(activeGroup.children[0]);
+  if (!currentPiece) return;
+  for (const [dx, dy, dz] of currentPiece.cells) {
+    const m = makeBlockMesh(currentPiece.color);
+    m.position.set(currentPiece.x + dx - HALF + 0.5, currentPiece.y + dy + 0.5, currentPiece.z + dz - HALF + 0.5);
+    activeGroup.add(m);
+  }
+}
+
+function lockPiece() {
+  for (const [dx, dy, dz] of currentPiece.cells) {
+    const x = currentPiece.x + dx, y = currentPiece.y + dy, z = currentPiece.z + dz;
+    if (y >= 0 && y < GRID_H) {
+      const m = makeBlockMesh(currentPiece.color);
+      m.position.set(x - HALF + 0.5, y + 0.5, z - HALF + 0.5);
+      placedGroup.add(m);
+      grid[y][x][z] = { mesh: m, color: currentPiece.color };
+    }
+  }
+  playSfx(200, 110, 0.09, 'triangle', 0.08);
+  checkFullLayers();
+}
+
+function checkFullLayers() {
+  let clearedNow = 0;
+  for (let y = 0; y < GRID_H; y++) {
+    let full = true;
+    for (let x = 0; x < GRID_W && full; x++) {
+      for (let z = 0; z < GRID_D; z++) {
+        if (!grid[y][x][z]) { full = false; break; }
+      }
+    }
+    if (full) {
+      clearedNow++;
+      for (let x = 0; x < GRID_W; x++) {
+        for (let z = 0; z < GRID_D; z++) {
+          const cell = grid[y][x][z];
+          spawnShards(x, y, z, cell.color, 2);
+          placedGroup.remove(cell.mesh);
+          grid[y][x][z] = null;
+        }
+      }
+      for (let yy = y + 1; yy < GRID_H; yy++) {
+        for (let x = 0; x < GRID_W; x++) {
+          for (let z = 0; z < GRID_D; z++) {
+            const cell = grid[yy][x][z];
+            grid[yy - 1][x][z] = cell;
+            grid[yy][x][z] = null;
+            if (cell) cell.mesh.position.y = (yy - 1) + 0.5;
+          }
+        }
+      }
+      y--;
+    }
+  }
+
+  if (clearedNow > 0) {
+    layersClearedInLevel += clearedNow;
+    score += clearedNow * 500 * level;
+    playSfx(520, 1080, 0.22, 'sawtooth', 0.12);
+    updateHud();
+
+    if (layersClearedInLevel >= getTargetLayersForLevel(level)) {
+      demolishAllRemaining();
+      return;
+    }
+  }
+  spawnPiece();
+}
+
+function demolishAllRemaining() {
+  state = 'clearing';
+  clearPhaseTimer = 1.15;
+  while (activeGroup.children.length) activeGroup.remove(activeGroup.children[0]);
+  currentPiece = null;
+  for (let y = 0; y < GRID_H; y++) {
+    for (let x = 0; x < GRID_W; x++) {
+      for (let z = 0; z < GRID_D; z++) {
+        const cell = grid[y][x][z];
+        if (cell) {
+          spawnShards(x, y, z, cell.color, 3);
+          placedGroup.remove(cell.mesh);
+          grid[y][x][z] = null;
+        }
+      }
+    }
+  }
+  score += 1000 * level;
+  playSfx(260, 80, 0.35, 'sawtooth', 0.15);
+  updateHud();
+}
+
+window.setFastDrop = (active) => {
+  fastDrop = !!active;
+  document.getElementById('fastBtn').classList.toggle('active', fastDrop);
+  updateHud();
+};
+
+window.cycleTheme = () => {
+  themeIdx = (themeIdx + 1) % THEMES.length;
+  applyTheme();
+};
+
+window.movePiece = (dx, dz) => {
+  if (state !== 'play' || !currentPiece) return;
+  if (canPlace(currentPiece.x + dx, currentPiece.y, currentPiece.z + dz, currentPiece.cells)) {
+    currentPiece.x += dx; currentPiece.z += dz;
+    renderActivePiece();
+    playSfx(320, 380, 0.04, 'sine', 0.04);
+  }
+};
+
+window.rotatePiece = () => {
+  if (state !== 'play' || !currentPiece) return;
+  const rotated = currentPiece.cells.map(([x, y, z]) => [-z, y, x]);
+  const minX = Math.min(...rotated.map(p => p[0]));
+  const minZ = Math.min(...rotated.map(p => p[2]));
+  const norm = rotated.map(([x, y, z]) => [x - minX, y, z - minZ]);
+  if (canPlace(currentPiece.x, currentPiece.y, currentPiece.z, norm)) {
+    currentPiece.cells = norm;
+    renderActivePiece();
+    playSfx(440, 620, 0.05, 'triangle', 0.05);
+  }
+};
+
+window.hardDrop = () => {
+  if (state !== 'play' || !currentPiece) return;
+  while (canPlace(currentPiece.x, currentPiece.y - 1, currentPiece.z, currentPiece.cells)) {
+    currentPiece.y -= 1;
+  }
+  lockPiece();
+};
+
+function updateHud() {
+  const target = getTargetLayersForLevel(level);
+  const interval = getFallInterval(level);
+  document.getElementById('lvlHud').textContent = `المستوى: ${level}`;
+  document.getElementById('layersHud').textContent = `الطبقات: ${layersClearedInLevel} / ${target}`;
+  document.getElementById('scoreHud').textContent = `النقاط: ${score}`;
+  document.getElementById('speedHud').textContent = `السرعة: ${interval.toFixed(2)}s${fastDrop ? ' ⚡' : ''}`;
+  document.getElementById('barFill').style.width = `${Math.min(100, (layersClearedInLevel / target) * 100)}%`;
+}
+
+window.startGame = () => {
+  ensureAudio();
+  level = 1;
+  layersClearedInLevel = 0;
+  score = 0;
+  fallTimer = 0;
+  fastDrop = false;
+  document.getElementById('fastBtn').classList.remove('active');
+  createGrid();
+  state = 'play';
+  document.getElementById('startOverlay').classList.remove('show');
+  document.getElementById('endOverlay').classList.remove('show');
+  updateHud();
+  spawnPiece();
+};
+window.restartGame = () => window.startGame();
+window.toggleMute = () => {
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted ? 'الصوت: OFF' : 'الصوت: ON';
+};
+
+addEventListener('keydown', (e) => {
+  if (state !== 'play') return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') movePiece(-1, 0);
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') movePiece(1, 0);
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW') movePiece(0, -1);
+  else if (e.code === 'ArrowDown' || e.code === 'KeyS') movePiece(0, 1);
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setFastDrop(true);
+  else if (e.code === 'KeyR' || e.code === 'KeyE') rotatePiece();
+  else if (e.code === 'Space') { e.preventDefault(); hardDrop(); }
+});
+addEventListener('keyup', (e) => {
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') setFastDrop(false);
+});
+
+let orbiting = false, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  ensureAudio();
+  if (e.button === 2) { orbiting = true; lastX = e.clientX; lastY = e.clientY; }
+});
+addEventListener('pointermove', (e) => {
+  if (!orbiting) return;
+  camYaw -= (e.clientX - lastX) * 0.008;
+  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastY) * 0.008, 0.16, 1.32);
+  lastX = e.clientX; lastY = e.clientY;
+  updateCamera();
+});
+addEventListener('pointerup', () => { orbiting = false; });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+let lastT = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.035, (now - lastT) / 1000);
+  lastT = now;
+
+  if (state === 'play' && currentPiece) {
+    fallTimer += dt;
+    if (fallTimer >= getFallInterval(level)) {
+      fallTimer = 0;
+      if (canPlace(currentPiece.x, currentPiece.y - 1, currentPiece.z, currentPiece.cells)) {
+        currentPiece.y -= 1;
+        renderActivePiece();
+      } else {
+        lockPiece();
+      }
+    }
+  } else if (state === 'clearing') {
+    clearPhaseTimer -= dt;
+    if (clearPhaseTimer <= 0) {
+      level += 1;
+      layersClearedInLevel = 0;
+      fallTimer = 0;
+      state = 'play';
+      updateHud();
+      spawnPiece();
+    }
+  }
+
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const s = shards[i];
+    s.life -= dt;
+    if (s.life <= 0) { fxGroup.remove(s.mesh); shards.splice(i, 1); continue; }
+    s.vel.y -= 20 * dt;
+    s.mesh.position.addScaledVector(s.vel, dt);
+    s.mesh.rotation.x += s.rotVel.x * dt;
+    s.mesh.rotation.y += s.rotVel.y * dt;
+    s.mesh.scale.setScalar(Math.max(0.01, s.life * 1.4));
+  }
+
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+applyTheme();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
